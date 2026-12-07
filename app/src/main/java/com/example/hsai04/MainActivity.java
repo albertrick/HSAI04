@@ -2,26 +2,40 @@ package com.example.hsai04;
 
 import android.content.Context;
 import android.graphics.Typeface;
+import android.net.ConnectivityManager;
 import android.os.Bundle;
 import android.text.SpannableString;
 import android.text.method.ScrollingMovementMethod;
 import android.text.style.StyleSpan;
 import android.util.Log;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
+/**
+ * @author      Levy Albert albert.school2015@gmail.com
+ * @version     1.0
+ * @since       5/12/2026
+ *
+ * This Activity serves as the main entry point for the application, providing
+ * an interface for the user to interact with the Gemini API through an interactive
+ * trivia game about Android UI components. The app utilizes Vertex AI for Firebase
+ * to act as a game host, generating dynamic questions and analyzing user responses.
+ */
 public class MainActivity extends AppCompatActivity {
     private final String TAG = "MainActivity";
     private TextView tVGameArea;
     private EditText eTUserInput;
     private LoadingDialog loadingDialog;
-
     private GeminiChatManager chatManager;
+    private ConnectivityManager.NetworkCallback networkCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,6 +50,47 @@ public class MainActivity extends AppCompatActivity {
 
     }
 
+    @Override
+    protected void onStart() {
+        super.onStart();
+        ConnectivityManager connectivityManager =
+                (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (connectivityManager != null) {
+            if (networkCallback == null) {
+                networkCallback = new ConnectivityManager.NetworkCallback() {
+                    @Override
+                    public void onLost(@NonNull android.net.Network network) {
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                Log.w(TAG, "No internet connection: Wi-Fi and Cellular data are unavailable.");
+                                Toast.makeText(MainActivity.this, "No Wi-Fi or cellular data connection available", Toast.LENGTH_LONG).show();
+                            }
+                        });
+                    }
+                };
+            }
+            connectivityManager.registerDefaultNetworkCallback(networkCallback);
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (networkCallback != null) {
+            ConnectivityManager connectivityManager =
+                    (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (connectivityManager != null) {
+                connectivityManager.unregisterNetworkCallback(networkCallback);
+            }
+        }
+    }
+
+    /**
+     * Initializes the UI components by finding their respective views in the layout.
+     * It also sets up scrolling capabilities for the result text view and
+     * instantiates the loading dialog.
+     */
     private void initViews() {
         eTUserInput = findViewById(R.id.eTUserInput);
         tVGameArea = findViewById(R.id.tVGameArea);
@@ -115,4 +170,31 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
     }
- }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.main,menu);
+        return super.onCreateOptionsMenu(menu);
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        int itemId = item.getItemId();
+        if (itemId == R.id.menuExit) {
+            // Dismiss loading dialog to prevent WindowLeaked exceptions
+            if (loadingDialog != null) {
+                loadingDialog.dismiss();
+            }
+            // Hide the soft keyboard if it's currently open
+            View view = this.getCurrentFocus();
+            if (view != null) {
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+            }
+            finishAffinity();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+}
